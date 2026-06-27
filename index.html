@@ -269,7 +269,7 @@
     });
     const up=document.createElement('div');
     up.className='settile upload';
-    up.innerHTML=`<div class="cover up">＋</div><div class="label">Otpremi 7 slika</div>`;
+    up.innerHTML=`<div class="cover up">＋</div><div class="label">Dodaj svoj komplet</div>`;
     up.onclick=showLoader;
     els.setGrid.appendChild(up);
   }
@@ -466,8 +466,8 @@
       <h3>Bodovanje</h3>
       <p>Broje se vreme i potezi — manje i brže je bolje. Tvoj rekord u sesiji čuči u polju „Najbolje“, pa ga obori.</p>
       <h3>Kompleti slika</h3>
-      <p>U podrazumevanom kompletu su sve slike — Milica. <b>Naslovna slika</b> (game-5) je ona na korici kompleta i njom kreće prva runda.</p>
-      <p>Kad ubaciš svojih sedam slika, ti biraš koja je naslovna. Prva runda krije naslovnu, a dalje se trostruči nasumična slika iz kompleta.</p>
+      <p>Osnovni način igre je da se u komplet dodaju slike <b>jedne osobe</b> — kao Milica u osnovnom kompletu. Tako igra postaje lična i zabavnija. Ali slobodno: dodaj šta god hoćeš — ljubimce, mesta, memove, bilo šta.</p>
+      <p>Preko <b>„Dodaj svoj komplet“</b> ubaciš svojih sedam slika i sam biraš koja je <b>naslovna</b> (korica kompleta). Prva runda krije naslovnu, a dalje se trostruči nasumična slika iz kompleta.</p>
       <div class="closeRow"><button class="primary" id="helpClose">Zatvori</button></div>`;
     els.helpOverlay.style.display='flex';
     $('helpClose').onclick=()=>{ els.helpOverlay.style.display='none'; };
