@@ -48,7 +48,6 @@
   .settile .cover.up{font-size:46px;color:var(--accent);font-weight:300}
   .settile .label{padding:10px 8px;font-weight:700;font-size:14px}
   .settile.def{border-color:var(--gold)}
-  .settile.def .label::after{content:" · podrazumevano";color:var(--gold);font-weight:600;font-size:11px}
   .settile.upload{border-style:dashed}
 
   /* Učitavanje (otpremanje) */
@@ -251,7 +250,7 @@
     })(1);
     function done(){
       if(found.length>=2){
-        availableSets=[{id:'default',name:'Podrazumevani',photos:found,match:found.find(isFive)||null}];
+        availableSets=[{id:'default',name:'Osnovni komplet',photos:found,match:found.find(isFive)||null}];
         defaultSetId='default'; showSelection();
       } else showLoader();
     }
