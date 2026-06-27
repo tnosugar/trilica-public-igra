@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pronađi Trilicu</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#181b24; --panel2:#1f2330;
+    --ink:#eef1f7; --muted:#9aa3b4; --line:#2a2f3d;
+    --accent:#5dd6a4; --accent2:#7aa2ff; --warn:#ff6b6b; --gold:#ffd166;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #1b2030 0%, var(--bg) 60%);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex;flex-direction:column;align-items:center;min-height:100%;padding:24px 16px 48px;
+  }
+  h1{font-size:26px;font-weight:800;letter-spacing:.3px;margin:4px 0 2px;text-align:center}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:18px;text-align:center;max-width:580px;line-height:1.5}
+
+  .hud{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:16px}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:8px 14px;font-size:14px;font-variant-numeric:tabular-nums;display:flex;gap:8px;align-items:center}
+  .chip .lab{color:var(--muted)}
+  .chip.seg{padding:4px;gap:4px}
+  .segbtn{padding:5px 12px;border-radius:999px;border:none;background:transparent;color:var(--muted);font-weight:700;font-size:13px;cursor:pointer}
+  .segbtn:hover{transform:none;color:var(--ink)}
+  .segbtn.active{background:var(--accent2);color:#06122e}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);border-radius:10px;padding:9px 16px;font-weight:600;transition:.15s}
+  button:hover{border-color:var(--accent2);transform:translateY(-1px)}
+  button.primary{background:linear-gradient(180deg,var(--accent),#3fbf8c);color:#06231a;border-color:transparent}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+  .screen{width:min(680px,94vw)}
+
+  /* Izbor kompleta */
+  #setSelect{display:none;text-align:center}
+  .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;margin-top:6px}
+  .settile{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;transition:.15s;position:relative}
+  .settile:hover{border-color:var(--accent2);transform:translateY(-2px)}
+  .settile .cover{aspect-ratio:1/1;background:#10131c;display:flex;align-items:center;justify-content:center}
+  .settile .cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .settile .cover.up{font-size:46px;color:var(--accent);font-weight:300}
+  .settile .label{padding:10px 8px;font-weight:700;font-size:14px}
+  .settile.def{border-color:var(--gold)}
+  .settile.def .label::after{content:" · podrazumevano";color:var(--gold);font-weight:600;font-size:11px}
+  .settile.upload{border-style:dashed}
+
+  /* Učitavanje (otpremanje) */
+  #loader{display:none}
+  .drop{border:2px dashed var(--line);border-radius:16px;background:var(--panel);padding:30px 22px;text-align:center;transition:.15s}
+  .drop.drag{border-color:var(--accent);background:#16241e}
+  .drop .big{font-size:17px;font-weight:700;margin-bottom:6px}
+  .drop .small{color:var(--muted);font-size:13px;margin-bottom:16px;line-height:1.5}
+  .backlink{margin-top:14px}
+
+  /* Izbor para (otpremljene slike) */
+  #picker{display:none;text-align:center}
+  #picker .hint{color:var(--muted);font-size:13px;margin:6px 0 14px}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-bottom:16px}
+  .thumb{position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;border:2px solid var(--line);cursor:pointer;transition:.15s}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb:hover{border-color:var(--accent2)}
+  .thumb.match{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,209,102,.25)}
+  .thumb.match::after{content:"★ NASLOVNA";position:absolute;left:0;right:0;bottom:0;background:var(--gold);
+    color:#3a2c00;font-size:10px;font-weight:800;padding:2px;letter-spacing:.5px}
+
+  /* Tabla */
+  #boardWrap{display:none}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(456px,92vw)}
+  .cell{position:relative;aspect-ratio:1/1;perspective:900px}
+  .card{position:absolute;inset:0;border-radius:14px;transform-style:preserve-3d;
+    transition:transform .45s cubic-bezier(.2,.7,.2,1);cursor:pointer}
+  .cell.flipped .card{transform:rotateY(180deg)}
+  .cell.locked .card{cursor:default}
+  .face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .back{background:
+      radial-gradient(circle at 30% 25%, rgba(122,162,255,.35), transparent 55%),
+      radial-gradient(circle at 75% 80%, rgba(93,214,164,.30), transparent 55%),
+      linear-gradient(135deg,#222838,#171b26);
+    border:1px solid var(--line);color:#cfd6e6;font-size:30px;font-weight:800}
+  .back span{opacity:.5}
+  .front{transform:rotateY(180deg);border:1px solid var(--line)}
+  .front img{width:100%;height:100%;object-fit:cover;display:block}
+  .cell.found .front{border-color:var(--accent);box-shadow:0 0 0 3px rgba(93,214,164,.45)}
+  .cell.found::after{content:"✓";position:absolute;top:6px;right:8px;z-index:3;color:var(--accent);font-weight:900;font-size:18px;text-shadow:0 1px 3px #000}
+  .cell.wrong .front{border-color:var(--warn);box-shadow:0 0 0 3px rgba(255,107,107,.4)}
+
+  .overlay{position:fixed;inset:0;background:rgba(8,10,16,.72);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;width:min(440px,92vw);text-align:center}
+  .modal h2{margin:0 0 6px;font-size:24px}
+  .modal .time{font-size:40px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;margin:8px 0}
+  .modal p{color:var(--muted);margin:6px 0 18px}
+  .modal .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .miniwin{display:flex;gap:8px;justify-content:center;margin:10px 0 4px}
+  .miniwin img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid var(--accent)}
+  .countdown{font-size:64px;font-weight:900;color:var(--gold)}
+
+  /* Uputstva */
+  .help{max-width:580px;text-align:left;max-height:84vh;overflow:auto}
+  .help h2{text-align:center;margin-bottom:2px}
+  .help .lead{color:var(--muted);text-align:center;font-size:13px;margin:0 0 8px}
+  .help h3{margin:16px 0 4px;font-size:15px;color:var(--accent)}
+  .help p{color:var(--ink);font-size:13.5px;line-height:1.55;margin:6px 0}
+  .help ul{margin:4px 0;padding-left:18px}
+  .help li{color:var(--ink);font-size:13.5px;line-height:1.55;margin:3px 0}
+  .help b{color:var(--gold)}
+  .help .closeRow{text-align:center;margin-top:18px}
+
+  .foot{color:var(--muted);font-size:12px;margin-top:26px;text-align:center;max-width:580px;line-height:1.5}
+  a{color:var(--accent2);cursor:pointer}
+</style>
+</head>
+<body>
+  <h1>Pronađi Trilicu</h1>
+  <div class="sub">Jedna slika je sakrivena na tri mesta na tabli. Okreći pločice, pamti koja je gde i sakupi ih sveee.</div>
+
+  <!-- IZBOR KOMPLETA -->
+  <div id="setSelect" class="screen">
+    <h2 style="font-size:18px;margin:0 0 4px">Izaberi komplet</h2>
+    <div class="sub" style="margin-bottom:12px">Biraj komplet ili ubaci svojih sedam slika i kreni.</div>
+    <div style="margin-bottom:14px"><button class="ghost" id="helpBtn1">Kako se igra?</button></div>
+    <div class="setgrid" id="setGrid"></div>
+  </div>
+
+  <!-- UČITAVANJE -->
+  <div id="loader" class="screen">
+    <div class="drop" id="drop">
+      <div class="big">Prevuci 7 slika ovde</div>
+      <div class="small">…ili klikni da ih izabereš — sve odjednom. Ovo pokreće privremeni komplet samo za ovu sesiju; ništa se ne otprema niti čuva.<br>Za stalni komplet pogledaj README.</div>
+      <button class="primary" id="pickBtn">Izaberi slike</button>
+      <input type="file" id="file" accept="image/*" multiple hidden />
+    </div>
+    <div class="backlink"><a id="loaderBack">← nazad na komplete</a></div>
+  </div>
+
+  <!-- IZBOR PARA (otpremanje) -->
+  <div id="picker" class="screen">
+    <div class="hint">Klikni sliku koja će biti <b style="color:var(--gold)">naslovna</b> — njom kreće igra i krije se 3× u prvoj rundi. Posle se trostruči nasumična slika.</div>
+    <div class="thumbs" id="thumbs"></div>
+    <button class="primary" id="startBtn">Pokreni igru</button>
+    <button id="reload">Izaberi druge slike</button>
+  </div>
+
+  <!-- HUD -->
+  <div class="hud" id="hud" style="display:none">
+    <div class="chip seg">
+      <button class="segbtn active" id="easyBtn">Lako</button>
+      <button class="segbtn" id="hardBtn">Teško</button>
+    </div>
+    <div class="chip"><span class="lab">Komplet</span><b id="setName">—</b></div>
+    <div class="chip"><span class="lab">Vreme</span><b id="timer">0.0s</b></div>
+    <div class="chip"><span class="lab">Potezi</span><b id="turns">0</b></div>
+    <div class="chip"><span class="lab">Okrenuto</span><b><span id="pickN">0</span>/<span id="perTurn">3</span></b></div>
+    <div class="chip" id="foundChip" style="display:none"><span class="lab">Nađeno</span><b><span id="foundN">0</span>/3</b></div>
+    <div class="chip"><span class="lab">Najbolje</span><b id="best">—</b></div>
+    <button id="newGame">Nova igra</button>
+    <button id="changeImg">Kompleti</button>
+    <button id="helpBtn2" class="ghost">?</button>
+  </div>
+
+  <!-- TABLA -->
+  <div id="boardWrap"><div class="board" id="board"></div></div>
+
+  <div class="foot">
+    Pločice se promešaju na početku svake partije, pa nema bubanja napamet. U prvoj runda je sakrivena naslovna slika
+    kompleta, a posle toga, ko će ga znati.
+  </div>
+
+  <div id="overlay" class="overlay"><div class="modal" id="modal"></div></div>
+  <div id="helpOverlay" class="overlay"><div class="modal help" id="helpModal"></div></div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const els = {
+    setSelect:$('setSelect'), setGrid:$('setGrid'),
+    loader:$('loader'), drop:$('drop'), pickBtn:$('pickBtn'), file:$('file'), loaderBack:$('loaderBack'),
+    picker:$('picker'), thumbs:$('thumbs'), startBtn:$('startBtn'), reload:$('reload'),
+    hud:$('hud'), easyBtn:$('easyBtn'), hardBtn:$('hardBtn'),
+    setName:$('setName'), timer:$('timer'), turns:$('turns'), pickN:$('pickN'), perTurn:$('perTurn'),
+    foundChip:$('foundChip'), foundN:$('foundN'), best:$('best'),
+    newGame:$('newGame'), changeImg:$('changeImg'), helpBtn1:$('helpBtn1'), helpBtn2:$('helpBtn2'),
+    boardWrap:$('boardWrap'), board:$('board'),
+    overlay:$('overlay'), modal:$('modal'), helpOverlay:$('helpOverlay'), helpModal:$('helpModal'),
+  };
+
+  let photos=[], matchIdx=0, currentSetName='Sopstveni';
+  let roundMatch=-1, roundMatchUrl='', firstRoundDone=false;
+  let board=[], order=[], selection=[];
+  let turns=0, banked=0, busy=false, startTime=0, raf=null, best=null, playing=false;
+  let easy=true;
+  let availableSets=[], defaultSetId=null;
+
+  const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const isFive = n => /game[-_ ]?0*5\b/i.test(n);
+  const perTurnNow = () => easy ? Math.max(1, 3-banked) : 3;
+  // srpska množina za "potez"
+  const potezi = n => (n%10===1 && n%100!==11) ? 'potez' : 'poteza';
+
+  // ---------- Ekrani ----------
+  function hideAll(){
+    els.setSelect.style.display='none'; els.loader.style.display='none';
+    els.picker.style.display='none'; els.hud.style.display='none';
+    els.boardWrap.style.display='none'; hideOverlay();
+  }
+  function showSelection(){ renderSetGrid(); hideAll(); els.setSelect.style.display='block'; }
+  function showLoader(){ hideAll(); els.loader.style.display='block'; }
+
+  // ---------- Otkrivanje kompleta ----------
+  fetch('sets.json',{cache:'no-store'})
+    .then(r=>{ if(!r.ok) throw 0; return r.json(); })
+    .then(loadSets)
+    .catch(probeDefault);
+
+  async function loadSets(cfg){
+    defaultSetId = cfg.default || (cfg.sets && cfg.sets[0] && cfg.sets[0].id);
+    const out=[];
+    for(const s of (cfg.sets||[])){
+      try{
+        const pj = await fetch('sets/'+s.id+'/photos.json',{cache:'no-store'}).then(r=>{ if(!r.ok) throw 0; return r.json(); });
+        const names = Array.isArray(pj) ? pj : (pj.photos||[]);
+        const match = Array.isArray(pj) ? null : pj.match;
+        if(names.length>=2) out.push({ id:s.id, name:s.name||s.id, photos:names, match });
+      }catch(e){}
+    }
+    availableSets = out;
+    if(!out.length){ showLoader(); return; }
+    showSelection();
+  }
+
+  function probeDefault(){
+    const exts=['jpg','jpeg','png','webp']; const found=[];
+    (function tryOne(i){
+      if(i>9){ done(); return; }
+      let e=0;
+      (function ext(){
+        if(e>=exts.length){ tryOne(i+1); return; }
+        const img=new Image();
+        img.onload=()=>{ found.push('game-'+i+'.'+exts[e]); tryOne(i+1); };
+        img.onerror=()=>{ e++; ext(); };
+        img.src='sets/default/game-'+i+'.'+exts[e];
+      })();
+    })(1);
+    function done(){
+      if(found.length>=2){
+        availableSets=[{id:'default',name:'Podrazumevani',photos:found,match:found.find(isFive)||null}];
+        defaultSetId='default'; showSelection();
+      } else showLoader();
+    }
+  }
+
+  // ---------- Mreža kompleta ----------
+  function renderSetGrid(){
+    els.setGrid.innerHTML='';
+    availableSets.forEach(s=>{
+      const cover='sets/'+s.id+'/'+(s.match||s.photos[0]);
+      const t=document.createElement('div');
+      t.className='settile'+(s.id===defaultSetId?' def':'');
+      t.innerHTML=`<div class="cover"><img src="${cover}" alt=""></div><div class="label">${esc(s.name)}</div>`;
+      t.onclick=()=>loadCommittedSet(s);
+      els.setGrid.appendChild(t);
+    });
+    const up=document.createElement('div');
+    up.className='settile upload';
+    up.innerHTML=`<div class="cover up">＋</div><div class="label">Otpremi 7 slika</div>`;
+    up.onclick=showLoader;
+    els.setGrid.appendChild(up);
+  }
+
+  function loadCommittedSet(s){
+    photos = s.photos.map(n=>({ url:'sets/'+s.id+'/'+n, name:n }));
+    matchIdx = s.match ? photos.findIndex(p=>p.name===s.match) : -1;
+    if(matchIdx<0) matchIdx = photos.findIndex(p=>isFive(p.name));
+    if(matchIdx<0) matchIdx = Math.min(4, photos.length-1);
+    currentSetName = s.name;
+    startSession();
+  }
+
+  // ---------- Otpremanje ----------
+  function loadFiles(fileList){
+    const files=[...fileList].filter(f=>f.type.startsWith('image/'));
+    if(!files.length) return;
+    photos.forEach(p=>{ if(p.url.startsWith('blob:')) URL.revokeObjectURL(p.url); });
+    photos = files.map(f=>({ url:URL.createObjectURL(f), name:f.name }));
+    matchIdx = photos.findIndex(p=>isFive(p.name));
+    if(matchIdx<0) matchIdx = 0;   // podrazumevano prva slika; korisnik bira naslovnu
+    currentSetName = 'Sopstveni';
+    showPicker();
+  }
+  function showPicker(){
+    hideAll(); els.picker.style.display='block';
+    els.thumbs.innerHTML='';
+    photos.forEach((p,i)=>{
+      const d=document.createElement('div');
+      d.className='thumb'+(i===matchIdx?' match':'');
+      d.innerHTML=`<img src="${p.url}" alt="">`;
+      d.onclick=()=>{ matchIdx=i; showPicker(); };
+      els.thumbs.appendChild(d);
+    });
+  }
+
+  // ---------- Špil ----------
+  function buildDeck(idx){
+    const decoys = photos.filter((_,i)=>i!==idx);
+    let chosen = decoys.slice(0,6);
+    let k=0; while(chosen.length<6 && decoys.length){ chosen.push(decoys[k%decoys.length]); k++; }
+    const m = photos[idx];
+    board = [
+      ...chosen.map(p=>({url:p.url,isMatch:false})),
+      {url:m.url,isMatch:true},{url:m.url,isMatch:true},{url:m.url,isMatch:true}
+    ];
+  }
+  function pickRandomMatch(prev){
+    if(photos.length<2) return 0;
+    let i; do { i=Math.floor(Math.random()*photos.length); } while(i===prev);
+    return i;
+  }
+
+  // ---------- Sesija / krugovi ----------
+  function startSession(){
+    hideAll();
+    els.hud.style.display='flex';
+    els.setName.textContent=currentSetName;
+    best=null; els.best.textContent='—';
+    firstRoundDone=false; roundMatch=-1;
+    newRound();
+  }
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+  function newRound(){
+    stopTimer();
+    if(!firstRoundDone){ roundMatch=matchIdx; firstRoundDone=true; }
+    else { roundMatch=pickRandomMatch(roundMatch); }
+    buildDeck(roundMatch);
+    roundMatchUrl = photos[roundMatch].url;
+    turns=0; banked=0; selection=[]; busy=false; playing=false;
+    els.turns.textContent='0'; els.pickN.textContent='0'; els.foundN.textContent='0';
+    els.timer.textContent='0.0s';
+    els.foundChip.style.display = easy ? 'flex' : 'none';
+    els.perTurn.textContent=String(perTurnNow());
+    order = shuffle(board.map((_,i)=>i));
+    renderBoard();
+    els.boardWrap.style.display='block';
+    countdown(3);
+  }
+  function countdown(n){
+    const hint = easy
+      ? 'Šta nađeš, ostaje otvoreno — skupljaj trojku polako.'
+      : 'Tri pločice po potezu — uhvati trojku iz prve!';
+    showOverlay(`<div class="countdown" id="cd">${n}</div><p>${hint}</p>`);
+    let k=n;
+    const t=setInterval(()=>{
+      k--; const cd=$('cd');
+      if(k>0){ if(cd) cd.textContent=k; }
+      else if(k===0){ if(cd) cd.textContent='Kreni!'; }
+      else{ clearInterval(t); hideOverlay(); beginPlay(); }
+    },800);
+  }
+  function beginPlay(){ playing=true; startTime=performance.now(); tick(); }
+
+  function renderBoard(){
+    els.board.innerHTML='';
+    order.forEach(idx=>{
+      const item=board[idx];
+      const cell=document.createElement('div');
+      cell.className='cell';
+      cell.dataset.url=item.url;
+      cell.innerHTML=`<div class="card">
+          <div class="face back"><span>?</span></div>
+          <div class="face front"><img src="${item.url}" alt=""></div>
+        </div>`;
+      cell.addEventListener('click',()=>onPick(cell));
+      els.board.appendChild(cell);
+    });
+  }
+
+  function onPick(cell){
+    if(!playing || busy) return;
+    if(cell.classList.contains('locked') || cell.classList.contains('flipped')) return;
+    cell.classList.add('flipped');
+    selection.push(cell);
+    els.pickN.textContent=String(selection.length);
+    if(selection.length < perTurnNow()) return;
+
+    busy=true; turns++; els.turns.textContent=String(turns);
+
+    if(easy){
+      const matched = selection.filter(c=>c.dataset.url===roundMatchUrl);
+      const others  = selection.filter(c=>c.dataset.url!==roundMatchUrl);
+      matched.forEach(c=>c.classList.add('found','locked'));   // ostaju otvorene
+      banked += matched.length;
+      els.foundN.textContent=String(banked);
+      selection=[]; els.pickN.textContent='0';
+      els.perTurn.textContent=String(perTurnNow());
+      if(banked>=3){ win(); busy=false; return; }
+      if(others.length){
+        others.forEach(c=>c.classList.add('wrong'));
+        setTimeout(()=>{ others.forEach(c=>c.classList.remove('flipped','wrong')); busy=false; },950);
+      } else { busy=false; }
+    } else {
+      const urls=selection.map(c=>c.dataset.url);
+      if(urls.every(u=>u===urls[0])){
+        selection.forEach(c=>c.classList.add('found','locked'));
+        win(); selection=[]; els.pickN.textContent='0'; busy=false;
+      } else {
+        const old=selection; selection=[]; els.pickN.textContent='0';
+        old.forEach(c=>c.classList.add('wrong'));
+        setTimeout(()=>{ old.forEach(c=>c.classList.remove('flipped','wrong')); busy=false; },950);
+      }
+    }
+  }
+
+  function tick(){ els.timer.textContent=((performance.now()-startTime)/1000).toFixed(1)+'s'; raf=requestAnimationFrame(tick); }
+  function stopTimer(){ if(raf){cancelAnimationFrame(raf);raf=null;} }
+
+  function win(){
+    playing=false; stopTimer();
+    const secs=(performance.now()-startTime)/1000;
+    let isBest=false;
+    if(best===null||secs<best){ best=secs; isBest=true; els.best.textContent=best.toFixed(1)+'s'; }
+    const m=photos[roundMatch].url;
+    showOverlay(`
+      <h2>${isBest?'🏆 Novi rekord!':'Bravo, ulovljena!'}</h2>
+      <div class="time">${secs.toFixed(1)}s</div>
+      <p>${turns} ${potezi(turns)}${isBest?' · najbrže ove sesije':' · rekord '+best.toFixed(1)+'s'}</p>
+      <div class="miniwin"><img src="${m}"><img src="${m}"><img src="${m}"></div>
+      <div class="row"><button class="primary" id="again">Igraj ponovo</button><button id="toSets">Kompleti</button></div>`);
+    $('again').onclick=()=>{ hideOverlay(); newRound(); };
+    $('toSets').onclick=()=>{ availableSets.length ? showSelection() : showLoader(); };
+  }
+
+  function showOverlay(h){ els.modal.innerHTML=h; els.overlay.style.display='flex'; }
+  function hideOverlay(){ els.overlay.style.display='none'; }
+
+  // ---------- Uputstva ----------
+  function showHelp(){
+    els.helpModal.innerHTML = `
+      <h2>Kako se igra</h2>
+      <p class="lead">Pronađi Trilicu — Milica u tri ista lica. Hajde, ulovi je!</p>
+      <h3>Cilj</h3>
+      <p>Devet pločica, sve okrenute naopako. Jedna slika se krije <b>tri puta</b>, a koja — to ti je zagonetka. Tvoj posao: izvuci svu trojku.</p>
+      <h3>Potez</h3>
+      <p>Klikni pločicu da je okreneš. Kad okreneš koliko potez dozvoljava, igra proverava jesi li pogodio. Brojač „Okrenuto“ te drži na oku dokle si stigao.</p>
+      <h3>Teški mod (za hrabre)</h3>
+      <ul>
+        <li>Svaki potez okreneš <b>tačno tri</b> pločice.</li>
+        <li>Sve tri iste? Pobeda, svaka čast!</li>
+        <li>Nisu iste? Sve se vraćaju naopako — pa ti pamti ko je gde.</li>
+        <li>Dobijaš samo ako svu trojku skupiš u <b>jednom potezu</b>. Bez milosti.</li>
+      </ul>
+      <h3>Laki mod (opušteno)</h3>
+      <ul>
+        <li>Kad ufatiš pravu sliku, ona <b>ostaje otvorena</b> dok ne nađeš ostale dve. Bez vraćanja na nulu.</li>
+        <li>Na startu okreneš <b>tri</b> po potezu; šta pogodiš ostaje, mamci se vrate.</li>
+        <li>Čim nađeš <b>prvu</b>, dalje okrećeš po <b>dve</b>.</li>
+        <li>Kad imaš <b>dve</b>, ide po <b>jedna</b>. Lagano do kraja.</li>
+        <li>Pobeda kad sve tri svetle. Brojač „Nađeno“ ti broji.</li>
+      </ul>
+      <h3>Bodovanje</h3>
+      <p>Broje se vreme i potezi — manje i brže je bolje. Tvoj rekord u sesiji čuči u polju „Najbolje“, pa ga obori.</p>
+      <h3>Kompleti slika</h3>
+      <p>U podrazumevanom kompletu su sve slike — Milica. <b>Naslovna slika</b> (game-5) je ona na korici kompleta i njom kreće prva runda.</p>
+      <p>Kad ubaciš svojih sedam slika, ti biraš koja je naslovna. Prva runda krije naslovnu, a dalje se trostruči nasumična slika iz kompleta.</p>
+      <div class="closeRow"><button class="primary" id="helpClose">Zatvori</button></div>`;
+    els.helpOverlay.style.display='flex';
+    $('helpClose').onclick=()=>{ els.helpOverlay.style.display='none'; };
+  }
+
+  // ---------- Težina ----------
+  function setDifficulty(toEasy){
+    if(easy===toEasy) return;
+    easy=toEasy;
+    els.easyBtn.classList.toggle('active', easy);
+    els.hardBtn.classList.toggle('active', !easy);
+    best=null; els.best.textContent='—';
+    if(els.hud.style.display!=='none') newRound();
+  }
+
+  // ---------- Vezivanje ----------
+  els.pickBtn.onclick=()=>els.file.click();
+  els.drop.onclick=e=>{ if(e.target!==els.pickBtn) els.file.click(); };
+  els.file.onchange=e=>loadFiles(e.target.files);
+  ['dragenter','dragover'].forEach(ev=>els.drop.addEventListener(ev,e=>{e.preventDefault();els.drop.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>els.drop.addEventListener(ev,e=>{e.preventDefault();els.drop.classList.remove('drag');}));
+  els.drop.addEventListener('drop',e=>loadFiles(e.dataTransfer.files));
+  els.loaderBack.onclick=()=>{ if(availableSets.length) showSelection(); };
+
+  els.startBtn.onclick=()=>{ if(photos.length<2){alert('Izaberi bar 2 slike (1 par + mamci).');return;} startSession(); };
+  els.reload.onclick=showLoader;
+  els.newGame.onclick=()=>{ hideOverlay(); newRound(); };
+  els.changeImg.onclick=()=>{ stopTimer(); playing=false; if(availableSets.length) showSelection(); else showLoader(); };
+  els.easyBtn.onclick=()=>setDifficulty(true);
+  els.hardBtn.onclick=()=>setDifficulty(false);
+  els.helpBtn1.onclick=showHelp;
+  els.helpBtn2.onclick=showHelp;
+  els.helpOverlay.addEventListener('click',e=>{ if(e.target===els.helpOverlay) els.helpOverlay.style.display='none'; });
+})();
+</script>
+</body>
+</html>
